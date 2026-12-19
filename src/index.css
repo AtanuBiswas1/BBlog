@@ -1,3 +1,105 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long-form Editorial Typography */
+.bblog-prose {
+  font-family: 'Newsreader', Georgia, serif;
+  @apply text-[#242320] dark:text-[#DDDAD3] leading-[1.8] text-[19px];
+}
+.bblog-prose h1 {
+  font-family: 'Newsreader', Georgia, serif;
+  @apply text-3xl sm:text-4xl font-semibold tracking-tight text-[#141413] dark:text-white mt-10 mb-4;
+}
+.bblog-prose h2 {
+  font-family: 'Newsreader', Georgia, serif;
+  @apply text-2xl sm:text-[28px] font-semibold tracking-tight text-[#141413] dark:text-white mt-9 mb-3;
+}
+.bblog-prose h3 {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  @apply text-lg font-semibold text-[#141413] dark:text-white mt-7 mb-2;
+}
+.bblog-prose p {
+  @apply my-5;
+}
+.bblog-prose ul {
+  @apply list-disc pl-6 my-5 space-y-2;
+}
+.bblog-prose ol {
+  @apply list-decimal pl-6 my-5 space-y-2;
+}
+.bblog-prose blockquote {
+  @apply border-l-2 border-[#C2410C] pl-5 italic text-[#4A4843] dark:text-[#B8B4AC] my-7 py-1;
+}
+.bblog-prose pre {
+  font-family: 'JetBrains Mono', monospace;
+  @apply bg-[#16171A] text-[#ECEAE4] rounded-xl p-5 overflow-x-auto my-6 text-[13px] leading-relaxed border border-[#2A2B30];
+}
+.bblog-prose code {
+  font-family: 'JetBrains Mono', monospace;
+  @apply bg-[#EFECE5] dark:bg-[#1E2025] text-[#9A3412] dark:text-[#FDBA74] px-1.5 py-0.5 rounded text-[14px];
+}
+.bblog-prose pre code {
+  @apply bg-transparent text-inherit p-0;
+}
+.bblog-prose a {
+  @apply text-[#C2410C] dark:text-[#FB923C] underline decoration-[#C2410C]/40 underline-offset-4 hover:decoration-[#C2410C];
+}
+
+/* Tiptap Placeholder */
+.tiptap p.is-editor-empty:first-child::before {
+  color: #9c988f;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Shimmer Skeleton Animation */
+@keyframes bblog-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #ede9e0 25%, #f7f4ee 50%, #ede9e0 75%);
+  background-size: 200% 100%;
+  animation: bblog-shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(90deg, #1a1c21 25%, #252830 50%, #1a1c21 75%);
+  background-size: 200% 100%;
+  animation: bblog-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Subtle Entrance Animation */
+@keyframes bblog-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: bblog-fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

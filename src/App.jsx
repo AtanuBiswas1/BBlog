@@ -1,38 +1,36 @@
-import React, { useState, useEffect } from 'react'
-import { useDispatch } from 'react-redux'
-// import './App.css'
-import authService from "./appwrite/auth"
-import {login, logout} from "./store/authSlice"
-import { Footer, Header } from './components'
-import { Outlet } from 'react-router-dom'
+import { useEffect } from 'react';
+import { Outlet } from 'react-router-dom';
+import { useCurrentUser } from './hooks/useQueries';
+import { useAppStore } from './store/useAppStore';
+import { Navbar } from './components/layout/Navbar';
+import { Footer } from './components/layout/Footer';
+import { RagChatDrawer } from './components/ai/RagChatDrawer';
+import { ToastContainer } from './components/ui/Feedback';
 
-function App() {
-  const [loading, setLoading] = useState(true)
-  const dispatch = useDispatch()
-  
+export default function App() {
+  useCurrentUser();
+  const setRagChatOpen = useAppStore((s) => s.setRagChatOpen);
+
   useEffect(() => {
-    authService.getCurrentUser()
-    .then((userData) => {
-      if (userData) {
-        dispatch(login({userData}))
-      } else {
-        dispatch(logout())
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setRagChatOpen(true);
       }
-    })
-    .finally(() => setLoading(false))
-  }, [])
-  
-  return !loading ? (
-    <div className='min-h-screen flex flex-wrap content-between bg-white'>
-      <div className='w-full block'>
-        <Header />
-        <main>
-       <Outlet />
-        </main>
-        <Footer />
-      </div>
-    </div>
-  ) : null
-}
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setRagChatOpen]);
 
-export default App
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAF8F5] dark:bg-[#0B0C0E] text-[#141413] dark:text-[#F2F0EC]">
+      <Navbar />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      <Footer />
+      <RagChatDrawer />
+      <ToastContainer />
+    </div>
+  );
+}

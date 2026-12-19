@@ -1,69 +1,32 @@
-# BBlog
-<h1>BBlog: This is a blog website</h1>
+# BBlog v2.0 — AI Publishing, Analytics & Subscriptions
 
+BBlog has been upgraded from Appwrite + Redux to a full-stack platform powered by:
+- **Frontend:** React 18, Vite, **Zustand**, **TanStack React Query**, **Tiptap**, **Recharts**, Tailwind CSS
+- **Backend:** Node.js + Express (`server/`)
+- **Database:** **Neon Serverless Postgres** with **`pgvector`** & full-text search
+- **AI Stack:** **Gemini API (`@google/genai`)**, **LangChain**, and **LangGraph**
+- **Payments:** **Stripe**, **Razorpay**, and built-in Demo/Sandbox checkout
 
-- [Live-link](https://b-blog-seven.vercel.app/)
+## Quick Start
 
-
-# BBlog - A Modern Blogging Platform
-
-BBlog is a responsive and feature-rich blogging platform built using modern web technologies. It offers a clean and minimalistic interface for users to explore and read engaging blog posts.
-
-## Images
-![Home1](./images/home2.jpg)
-![Home2](./images/Home1.jpg)
-![Login](./images/login.jpg)
-![Signup](./images/signup.jpg)
-![AddPost](./images/AddPost.jpg)
-![Details](./images/details.jpg)
-
-
-## Features
-
-- **Responsive Design**: Fully optimized for mobile, tablet, and desktop devices.
-- **Modern UI**: Built using React JS and Tailwind CSS for a sleek user experience.
-- **State Management**: Redux for managing application state efficiently.
-- **Authentication**: Secure user login and session management.
-- **Backend as a Service**: Appwrite integration for managing database, authentication, and more.
-- **Dynamic Content**: Users can explore blog posts dynamically fetched from the backend.
-
-## Technologies Used
-
-- **Frontend**:
-  - React JS
-  - Tailwind CSS
-  - Redux
-- **Backend**:
-  - Appwrite (Backend-as-a-Service)
-- **Others**:
-  - JavaScript (ES6+)
-  - Git for version control
-
-## Installation and Setup
-
-To run the project locally, follow these steps:
-
-
-
-### Steps
-
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/yourusername/BBlog.git
-   cd BBlog
-   ```
-2. **Install Dependencies:**
- ```bash
-   npm install
-   ```
-3. **Set Up Environment Variables:**
-Create a .env file in the root directory.
+### 1. Backend Setup (`server/`)
 ```bash
-VITE_APPWRITE_URL
-VITE_APPWRITE_PROJECT_ID
-VITE_APPWRITE_DATABASE_ID
-VITE_APPWRITE_COLLECTION_ID
-VITE_APPWRITE_BUCKET_ID
-VITE_RTE_ID
+cd server
+cp .env.example .env
+# Fill DATABASE_URL (Neon Postgres), JWT secrets, and GEMINI_API_KEY in server/.env
+npm install
+npm run db:seed
+npm run dev
 ```
 
+Demo login seeded by `npm run db:seed`:
+- **Email:** `demo@bblog.dev`
+- **Password:** `Demo@1234`
+
+### 2. Frontend Setup (`D:\Atanu\BBlog`)
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite automatically proxies `/api` and `/uploads` to `http://localhost:5000`.
