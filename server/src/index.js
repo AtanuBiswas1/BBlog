@@ -74,6 +74,10 @@ app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/ai', aiLimiter);
 
+app.get('/', (_req, res) => {
+  res.json({ ok: true, service: 'bblog-api', health: '/api/health' });
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'bblog-api', timestamp: new Date().toISOString() });
 });
