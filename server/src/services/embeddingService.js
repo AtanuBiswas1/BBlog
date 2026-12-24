@@ -1,20 +1,25 @@
 import { query } from '../db/pool.js';
 import { getGeminiClient, GEMINI_MODELS, hasGeminiKey } from './geminiClient.js';
-import { chunkText } from '../utils/text.js';
+import { chunkText, stripHtml } from '../utils/text.js';
 
 export async function embedText(text) {
   const ai = getGeminiClient();
   if (!ai) return null;
 
-  const response = await ai.models.embedContent({
-    model: GEMINI_MODELS.embed,
-    contents: text,
-    config: { outputDimensionality: 768 },
-  });
+  try {
+    const response = await ai.models.embedContent({
+      model: GEMINI_MODELS.embed,
+      contents: text,
+      config: { outputDimensionality: 768 },
+    });
 
-  const values = response?.embeddings?.[0]?.values || response?.embedding?.values;
-  if (!Array.isArray(values) || values.length === 0) return null;
-  return values;
+    const values = response?.embeddings?.[0]?.values || response?.embedding?.values;
+    if (!Array.isArray(values) || values.length === 0) return null;
+    return values;
+  } catch (err) {
+    console.error('Gemini embedText error:', err.message);
+    return null;
+  }
 }
 
 function toVectorLiteral(vec) {
@@ -113,36 +118,126 @@ export async function semanticSearchPosts(queryText, limit = 10) {
   return rows;
 }
 
-export async function retrieveRagChunks(queryText, postId = null, topK = 5) {
-  if (!hasGeminiKey()) return [];
-  const vec = await embedText(queryText);
-  if (!vec) return [];
-  const vecStr = toVectorLiteral(vec);
+export async function reindexAllPublishedPosts(limit = 20) {
+  if (!hasGeminiKey()) return { indexed: 0 };
+  const { rows: unindexed } = await query(
+    `SELECT id, title, excerpt, content
+     FROM posts
+     WHERE status = 'published'
+       AND id NOT IN (SELECT DISTINCT post_id FROM post_embeddings)
+     ORDER BY published_at DESC NULLS LAST
+     LIMIT $1`,
+    [limit]
+  );
 
+  let indexed = 0;
+  for (const post of unindexed) {
+    await indexPostEmbeddings(post).catch((e) => console.error('Backfill embed error:', e.message));
+    indexed++;
+  }
+  return { indexed };
+}
+
+async function fallbackPostChunks(queryText, postId = null, topK = 5) {
   if (postId) {
     const { rows } = await query(
-      `SELECT pe.chunk_text, p.id AS post_id, p.title, p.slug,
-              (1 - (pe.embedding <=> $1::vector)) AS score
-       FROM post_embeddings pe
-       JOIN posts p ON p.id = pe.post_id
-       WHERE pe.post_id = $2
-       ORDER BY pe.embedding <=> $1::vector ASC
-       LIMIT $3`,
-      [vecStr, postId, topK]
+      `SELECT id AS post_id, title, slug, content
+       FROM posts WHERE id = $1 LIMIT 1`,
+      [postId]
     );
-    return rows;
+    return rows.map((r) => ({
+      post_id: r.post_id,
+      title: r.title,
+      slug: r.slug,
+      chunk_text: `${r.title}\n\n${stripHtml(r.content).slice(0, 2000)}`,
+      score: 0.5,
+    }));
   }
 
-  const { rows } = await query(
-    `SELECT pe.chunk_text, p.id AS post_id, p.title, p.slug,
-            (1 - (pe.embedding <=> $1::vector)) AS score
-     FROM post_embeddings pe
-     JOIN posts p ON p.id = pe.post_id AND p.status = 'published'
-     ORDER BY pe.embedding <=> $1::vector ASC
+  const { rows: ftsRows } = await query(
+    `SELECT id AS post_id, title, slug, content
+     FROM posts
+     WHERE status = 'published'
+       AND (search_vector @@ plainto_tsquery('english', $1) OR title ILIKE '%' || $1 || '%')
+     ORDER BY published_at DESC NULLS LAST
      LIMIT $2`,
-    [vecStr, topK]
+    [queryText, topK]
   );
-  return rows;
+
+  const sourceRows =
+    ftsRows.length > 0
+      ? ftsRows
+      : (
+          await query(
+            `SELECT id AS post_id, title, slug, content
+             FROM posts
+             WHERE status = 'published'
+             ORDER BY views_count DESC, published_at DESC NULLS LAST
+             LIMIT $1`,
+            [topK]
+          )
+        ).rows;
+
+  return sourceRows.map((r) => ({
+    post_id: r.post_id,
+    title: r.title,
+    slug: r.slug,
+    chunk_text: `${r.title}\n\n${stripHtml(r.content).slice(0, 1200)}`,
+    score: 0.4,
+  }));
+}
+
+export async function retrieveRagChunks(queryText, postId = null, topK = 5) {
+  if (!hasGeminiKey()) return [];
+
+  // Auto-index any published posts that haven't been embedded yet (e.g. seeded posts)
+  if (postId) {
+    const { rows: existing } = await query(
+      `SELECT 1 FROM post_embeddings WHERE post_id = $1 LIMIT 1`,
+      [postId]
+    );
+    if (existing.length === 0) {
+      const { rows: [p] } = await query(
+        `SELECT id, title, excerpt, content FROM posts WHERE id = $1`,
+        [postId]
+      );
+      if (p) await indexPostEmbeddings(p).catch(() => {});
+    }
+  } else {
+    await reindexAllPublishedPosts(5);
+  }
+
+  const vec = await embedText(queryText);
+  if (vec) {
+    const vecStr = toVectorLiteral(vec);
+    if (postId) {
+      const { rows } = await query(
+        `SELECT pe.chunk_text, p.id AS post_id, p.title, p.slug,
+                (1 - (pe.embedding <=> $1::vector)) AS score
+         FROM post_embeddings pe
+         JOIN posts p ON p.id = pe.post_id
+         WHERE pe.post_id = $2
+         ORDER BY pe.embedding <=> $1::vector ASC
+         LIMIT $3`,
+        [vecStr, postId, topK]
+      );
+      if (rows.length > 0) return rows;
+    } else {
+      const { rows } = await query(
+        `SELECT pe.chunk_text, p.id AS post_id, p.title, p.slug,
+                (1 - (pe.embedding <=> $1::vector)) AS score
+         FROM post_embeddings pe
+         JOIN posts p ON p.id = pe.post_id AND p.status = 'published'
+         ORDER BY pe.embedding <=> $1::vector ASC
+         LIMIT $2`,
+        [vecStr, topK]
+      );
+      if (rows.length > 0) return rows;
+    }
+  }
+
+  // Fallback to Postgres full-text / direct article chunks so Ask Assistant always works
+  return fallbackPostChunks(queryText, postId, topK);
 }
 
 export async function getPersonalizedFeed(userId = null, limit = 12) {

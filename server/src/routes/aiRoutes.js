@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { query } from '../db/pool.js';
 import { asyncHandler, AppError, sendSuccess } from '../utils/errors.js';
 import { validateBody } from '../middleware/validate.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireAuth, requireAdmin } from '../middleware/authMiddleware.js';
 import { requireAiQuota, logAiUsage } from '../middleware/quotaMiddleware.js';
 import { getGeminiClient, GEMINI_MODELS, hasGeminiKey } from '../services/geminiClient.js';
+import { reindexAllPublishedPosts } from '../services/embeddingService.js';
 import { saveUploadedBuffer } from '../services/storageService.js';
 import { stripHtml } from '../utils/text.js';
 import { streamCoWriterGraph } from '../agents/coWriterGraph.js';
@@ -19,6 +20,15 @@ router.get('/status', (_req, res) => {
     models: GEMINI_MODELS,
   });
 });
+
+router.post(
+  '/reindex',
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    const result = await reindexAllPublishedPosts(50);
+    sendSuccess(res, result, `Indexed ${result.indexed} posts into Neon pgvector`);
+  })
+);
 
 router.post(
   '/cowriter/stream',

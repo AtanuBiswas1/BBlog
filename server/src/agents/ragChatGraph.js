@@ -1,7 +1,7 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { retrieveRagChunks } from '../services/embeddingService.js';
-import { GEMINI_MODELS, hasGeminiKey } from '../services/geminiClient.js';
+import { GEMINI_MODELS, getGeminiClient, hasGeminiKey } from '../services/geminiClient.js';
 
 const RagState = Annotation.Root({
   question: Annotation(),
@@ -43,22 +43,37 @@ async function answerNode(state) {
     .map((c, i) => `[Source ${i + 1}: ${c.title}]\n${c.chunk_text}`)
     .join('\n\n---\n\n');
 
-  const model = new ChatGoogleGenerativeAI({
-    model: GEMINI_MODELS.text,
-    apiKey: process.env.GEMINI_API_KEY,
-    temperature: 0.3,
-  });
-
-  const res = await model.invoke(
-    `You are BBlog AI Assistant. Answer the user's question concisely using ONLY the provided blog excerpts. Cite source titles naturally when helpful.
+  const prompt = `You are BBlog AI Assistant. Answer the user's question concisely using ONLY the provided blog excerpts. Cite source titles naturally when helpful.
 
 Context:
 ${contextBlock}
 
-Question: ${state.question}`
-  );
+Question: ${state.question}`;
 
-  return { answer: typeof res.content === 'string' ? res.content : String(res.content) };
+  try {
+    const model = new ChatGoogleGenerativeAI({
+      model: GEMINI_MODELS.text,
+      apiKey: process.env.GEMINI_API_KEY,
+      temperature: 0.3,
+    });
+    const res = await model.invoke(prompt);
+    return { answer: typeof res.content === 'string' ? res.content : String(res.content) };
+  } catch (langchainErr) {
+    // Fallback to official @google/genai Interactions API
+    try {
+      const ai = getGeminiClient();
+      const interaction = await ai.interactions.create({
+        model: GEMINI_MODELS.text,
+        input: prompt,
+      });
+      return { answer: interaction.output_text || 'No response generated.' };
+    } catch (genaiErr) {
+      console.error('RAG answer error:', langchainErr.message, genaiErr.message);
+      return {
+        answer: `Gemini API call failed: ${genaiErr.message || langchainErr.message}`,
+      };
+    }
+  }
 }
 
 const ragWorkflow = new StateGraph(RagState)

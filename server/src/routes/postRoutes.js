@@ -297,7 +297,11 @@ router.post(
     });
 
     if (created.status === 'published') {
-      indexPostEmbeddings(created).catch((e) => console.error('Embedding error:', e.message));
+      try {
+        await indexPostEmbeddings(created);
+      } catch (e) {
+        console.error('Embedding error:', e.message);
+      }
     }
 
     sendSuccess(res, { post: created }, 'Post created', 201);
@@ -360,7 +364,11 @@ router.put(
     });
 
     if (updated.status === 'published') {
-      indexPostEmbeddings(updated).catch((e) => console.error('Embedding error:', e.message));
+      try {
+        await indexPostEmbeddings(updated);
+      } catch (e) {
+        console.error('Embedding error:', e.message);
+      }
     }
 
     sendSuccess(res, { post: updated }, 'Post updated');
